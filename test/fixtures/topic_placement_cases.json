@@ -1,0 +1,12 @@
+[
+  { "name": "the chosen topic decides", "topic": "Pressure", "expect": "Pressure" },
+  { "name": "a shared word in the title does not move it (Paschal principle)", "topic": "Pressure", "title": "Paschal principle", "expect": "Pressure" },
+  { "name": "case, spaces and apostrophes are ignored", "topic": "  archimedes principle and law of flotation ", "expect": "Archimedes' Principle and Law of Flotation" },
+  { "name": "curly apostrophe", "topic": "Archimedes’ Principle and Law of Flotation", "expect": "Archimedes' Principle and Law of Flotation" },
+  { "name": "the Kiswahili name works too", "topic": "Shinikizo", "expect": "Pressure" },
+  { "name": "punctuation is ignored", "topic": "Work Energy and Power", "expect": "Work, Energy, and Power" },
+  { "name": "a title naming a topic does not place an item without one", "topic": "", "title": "Pressure in liquids", "expect": null },
+  { "name": "a topic not in this form's syllabus goes to Other", "topic": "Atmospheric pressure", "expect": null },
+  { "name": "a topic that only contains a syllabus name goes to Other", "topic": "Pressure and Archimedes", "expect": null },
+  { "name": "no topic goes to Other", "expect": null }
+]

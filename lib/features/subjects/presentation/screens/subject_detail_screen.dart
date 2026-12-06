@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/documents.dart';
+import '../../../../core/utils/topic_placement.dart';
 import '../../../../core/widgets/pdf_viewer_screen.dart';
 import '../../../notes/presentation/screens/note_viewer_screen.dart';
 import '../../domain/models/syllabus_topic_model.dart';
@@ -398,18 +399,11 @@ class _ContentTab extends StatelessWidget {
     required this.isDark,
   });
 
-  static bool _mentions(String text, SyllabusTopic topic) {
-    final t = text.toLowerCase();
-    return t.contains(topic.en.toLowerCase()) ||
-        t.contains(topic.sw.toLowerCase());
-  }
-
-  static bool _noteIn(SubjectNoteItem n, SyllabusTopic t) =>
-      _mentions('${n.title} ${n.description} ${n.topic ?? ""}', t);
-  static bool _materialIn(SubjectMaterialItem m, SyllabusTopic t) =>
-      _mentions('${m.title} ${m.description} ${m.topic ?? ""}', t);
-  static bool _cardIn(SubjectMemorizeItem c, SyllabusTopic t) =>
-      _mentions('${c.title} ${c.topic}', t);
+  // Each item shows once, under the topic the admin chose
+  // (core/utils/topic_placement.dart); -1 means "More resources".
+  int _topicOf(String? topic) => topicIndexFor(topic, [
+    for (final t in topics) [t.en, t.sw],
+  ]);
 
   Widget? _items(
     List<SubjectNoteItem> n,
@@ -469,17 +463,14 @@ class _ContentTab extends StatelessWidget {
     }
 
     final rows = <Widget>[];
-    final placedNotes = <SubjectNoteItem>{};
-    final placedMaterials = <SubjectMaterialItem>{};
-    final placedCards = <SubjectMemorizeItem>{};
+    final noteAt = {for (final x in notes) x: _topicOf(x.topic)};
+    final materialAt = {for (final x in materials) x: _topicOf(x.topic)};
+    final cardAt = {for (final x in cards) x: _topicOf(x.topic)};
     for (var i = 0; i < topics.length; i++) {
       final t = topics[i];
-      final n = notes.where((x) => _noteIn(x, t)).toList();
-      final m = materials.where((x) => _materialIn(x, t)).toList();
-      final c = cards.where((x) => _cardIn(x, t)).toList();
-      placedNotes.addAll(n);
-      placedMaterials.addAll(m);
-      placedCards.addAll(c);
+      final n = notes.where((x) => noteAt[x] == i).toList();
+      final m = materials.where((x) => materialAt[x] == i).toList();
+      final c = cards.where((x) => cardAt[x] == i).toList();
       final child = _items(n, m, c);
       rows.add(
         _TopicRow(
@@ -492,9 +483,9 @@ class _ContentTab extends StatelessWidget {
       );
     }
     final extra = _items(
-      notes.where((x) => !placedNotes.contains(x)).toList(),
-      materials.where((x) => !placedMaterials.contains(x)).toList(),
-      cards.where((x) => !placedCards.contains(x)).toList(),
+      notes.where((x) => noteAt[x] == -1).toList(),
+      materials.where((x) => materialAt[x] == -1).toList(),
+      cards.where((x) => cardAt[x] == -1).toList(),
     );
     if (extra != null) {
       rows.add(
