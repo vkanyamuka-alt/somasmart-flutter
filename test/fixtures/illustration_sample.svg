@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" width="600" height="400" role="img" aria-labelledby="sm-title sm-desc">
+  <title id="sm-title">Floating block</title>
+  <desc id="sm-desc">A block floating in water with the upthrust arrow.</desc>
+  <rect x="0" y="250" width="600" height="150" fill="#cfe8f7"/>
+  <rect id="block" x="230" y="200" width="140" height="90" fill="#DB9E3D" stroke="#184E78" stroke-width="3"/>
+  <g data-sm-kind="arrow" data-sm-heads="end" transform="rotate(10 300 245)">
+    <line x1="300" y1="245" x2="300" y2="120" stroke="#184E78" stroke-width="3" stroke-dasharray="12 9"/>
+    <path d="M 300 120 L 294 132 L 306 132 Z" fill="#184E78"/>
+  </g>
+  <text x="310" y="115" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#1A1A1A">Upthrust <tspan font-weight="bold">U</tspan></text>
+  <ellipse cx="80" cy="80" rx="40" ry="25" fill="none" stroke="#1A1A1A" opacity="0.8"/>
+  <polyline points="10,390 60,360 110,390" fill="none" stroke="#184E78"/>
+</svg>

@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/soma_markdown.dart' show NoteIllustration, isIllustrationUrl;
 
 /// Notes can hold diagrams as fenced blocks, the same as on the web:
 ///
@@ -83,7 +84,11 @@ class NoteDiagram extends StatelessWidget {
         src: src,
         alt: config?['alt']?.toString() ?? '',
         caption: config?['caption']?.toString() ?? '',
+        title: config?['title']?.toString() ?? '',
         width: config?['width']?.toString() ?? '100%',
+        align: config?['align']?.toString() ?? 'center',
+        spacing: config?['spacing']?.toString() ?? 'normal',
+        background: config?['background']?.toString() ?? 'transparent',
         lang: lang,
       );
     }
@@ -168,11 +173,17 @@ class NoteDiagram extends StatelessWidget {
 
 /// An image added with the admin's Insert > Image, set like a figure in a
 /// book (as on the website): the picture on the page with no frame, at the
-/// width the admin chose, and its caption underneath.
+/// width, place (left, centre, right) and spacing the teacher chose, and its
+/// caption underneath. On a phone images stack above the text (the website
+/// wraps text beside left/right images on wide screens only). Diagrams from
+/// the illustration studio are SVG files and are drawn as vectors.
 class NoteImage extends StatelessWidget {
   final String src;
   final String alt;
   final String caption;
+
+  /// Shown above the picture when the teacher chose it for this lesson.
+  final String title;
 
   /// "100%", "60%", "320px" or "320"; anything else means full width.
   final String width;
@@ -183,17 +194,47 @@ class NoteImage extends StatelessWidget {
     required this.src,
     this.alt = '',
     this.caption = '',
+    this.title = '',
     this.width = '100%',
+    this.align = 'center',
+    this.spacing = 'normal',
+    this.background = 'transparent',
     required this.lang,
   });
+
+  /// left | center | right (anything else: center).
+  final String align;
+
+  /// compact | normal | wide: the room above and below.
+  final String spacing;
+
+  /// transparent | light | dark | #rrggbb (illustrations).
+  final String background;
+
+  static double gapFor(String spacing) => switch (spacing) {
+        'compact' => 8,
+        'wide' => 28,
+        _ => 16,
+      };
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final muted = isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
     final secondary = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final strong = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
 
-    Widget picture = Image.network(
+    final illustration = isIllustrationUrl(Uri.tryParse(src) ?? Uri());
+    Widget picture = illustration
+        ? NoteIllustration(
+            url: src,
+            alt: alt.isNotEmpty ? alt : (caption.isNotEmpty ? caption : null),
+            base: TextStyle(fontSize: 13, color: muted),
+            errorColor: muted,
+            background: background,
+            fill: true,
+          )
+        : Image.network(
       src,
       fit: BoxFit.contain,
       semanticLabel: alt.isNotEmpty ? alt : (caption.isNotEmpty ? caption : null),
@@ -226,17 +267,47 @@ class NoteImage extends StatelessWidget {
       picture = ConstrainedBox(constraints: BoxConstraints(maxWidth: double.parse(pixels[1]!)), child: picture);
     }
 
+    final side = switch (align) {
+      'left' => CrossAxisAlignment.start,
+      'right' => CrossAxisAlignment.end,
+      _ => CrossAxisAlignment.center,
+    };
+    final captionAlign = switch (align) {
+      'left' => TextAlign.left,
+      'right' => TextAlign.right,
+      _ => TextAlign.center,
+    };
+    // FractionallySizedBox needs the full width to measure against.
+    final placed = Align(
+      alignment: switch (align) {
+        'left' => Alignment.centerLeft,
+        'right' => Alignment.centerRight,
+        _ => Alignment.center,
+      },
+      child: picture,
+    );
+
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 16),
+      padding: EdgeInsets.symmetric(vertical: gapFor(spacing)),
       child: Column(
+        crossAxisAlignment: side,
         children: [
-          picture,
+          if (title.trim().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(
+                title.trim(),
+                textAlign: captionAlign,
+                style: TextStyle(fontSize: 14, height: 1.35, fontWeight: FontWeight.w600, color: strong),
+              ),
+            ),
+          placed,
           if (caption.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
                 caption,
-                textAlign: TextAlign.center,
+                textAlign: captionAlign,
                 style: TextStyle(fontSize: 13, height: 1.4, color: secondary),
               ),
             ),
