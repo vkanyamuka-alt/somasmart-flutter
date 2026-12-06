@@ -4,7 +4,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:somasmart_flutter/core/utils/note_markdown.dart';
 import 'package:somasmart_flutter/core/widgets/soma_markdown.dart';
 
@@ -80,6 +83,57 @@ void main() {
     expect((tester.widget<Image>(image).image as NetworkImage).url, 'https://example.com/slope.png');
     expect(find.ancestor(of: image, matching: find.byType(Center)), findsWidgets);
     expect(find.ancestor(of: image, matching: find.byType(DecoratedBox)), findsNothing);
+  });
+
+  group('illustrations (AI Diagram studio)', () {
+    const url = 'https://files.example/illustrations/physics/0f8fad5b-d9cb-469f-a165-70867728950e/v2-3xqp7om4ad.svg';
+
+    test('only approved illustration files count as illustrations', () {
+      expect(isIllustrationUrl(Uri.parse(url)), isTrue);
+      expect(isIllustrationUrl(Uri.parse('https://x.example/slope.png')), isFalse);
+      expect(isIllustrationUrl(Uri.parse('https://x.example/other/diagram.svg')), isFalse);
+    });
+
+    testWidgets('a diagram is drawn as vectors on a white card, with its alt text', (tester) async {
+      final sample = File('test/fixtures/illustration_sample.svg').readAsStringSync();
+      final asked = <String>[];
+      illustrationHttpClientForTests = MockClient((request) async {
+        asked.add(request.url.toString());
+        return http.Response(sample, 200, headers: {'content-type': 'image/svg+xml'});
+      });
+      addTearDown(() => illustrationHttpClientForTests = null);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: SomaMarkdown(
+            data: 'Before\n\n![Block floating in water]($url)\n\nAfter',
+            styleSheet: MarkdownStyleSheet(),
+          ),
+        ),
+      ));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(asked, [url]);
+      expect(find.text('Block floating in water'), findsNothing); // drawn, not the fallback text
+      final svg = find.byType(SvgPicture);
+      expect(svg, findsOneWidget);
+      expect(tester.widget<SvgPicture>(svg).semanticsLabel, 'Block floating in water');
+      expect(find.byType(Image), findsNothing);
+      final card = tester.widget<Container>(find.ancestor(of: svg, matching: find.byType(Container)).first);
+      expect((card.decoration as BoxDecoration).color, Colors.white);
+      expect(find.text('Before'), findsOneWidget);
+      expect(find.text('After'), findsOneWidget);
+    });
+
+    test('flutter_svg reads the SVG the server writes (arrows as paths, title, desc)', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final sample = File('test/fixtures/illustration_sample.svg').readAsStringSync();
+      expect(sample, isNot(contains('<marker')));
+      final bytes = await SvgStringLoader(sample).loadBytes(null);
+      expect(bytes.lengthInBytes, greaterThan(0));
+      // The check means something: a broken file is refused.
+      await expectLater(() async => SvgStringLoader('<svg><g></svg>').loadBytes(null), throwsA(anything));
+    });
   });
 
   group('convertMhchem', () {

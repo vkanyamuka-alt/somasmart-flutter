@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:http/http.dart' as http;
 import 'package:markdown/markdown.dart' as md;
 
 import '../utils/note_markdown.dart';
@@ -40,13 +42,15 @@ class SomaMarkdown extends StatelessWidget {
       imageBuilder: (uri, title, alt) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Center(
-          child: uri.scheme.startsWith('http')
-              ? Image.network(
-                  uri.toString(),
-                  semanticLabel: alt,
-                  errorBuilder: (_, _, _) => Text(alt ?? '', style: base.copyWith(color: errorColor)),
-                )
-              : Text(alt ?? '', style: base),
+          child: !uri.scheme.startsWith('http')
+              ? Text(alt ?? '', style: base)
+              : isIllustrationUrl(uri)
+                  ? _Illustration(url: uri.toString(), alt: alt, base: base, errorColor: errorColor)
+                  : Image.network(
+                      uri.toString(),
+                      semanticLabel: alt,
+                      errorBuilder: (_, _, _) => Text(alt ?? '', style: base.copyWith(color: errorColor)),
+                    ),
         ),
       ),
       builders: {
@@ -58,6 +62,57 @@ class SomaMarkdown extends StatelessWidget {
           decoration: displayMathDecoration,
         ),
       },
+    );
+  }
+}
+
+/// A diagram made in the admin panel's AI Diagram studio: an approved SVG
+/// file at `.../illustrations/<subject>/<id>/v<N>-<random>.svg` (never changes
+/// once written, so it can be cached for as long as the app likes).
+/// For tests: where diagrams are fetched from (null: the network).
+@visibleForTesting
+set illustrationHttpClientForTests(http.Client? client) => _Illustration.debugHttpClient = client;
+
+bool isIllustrationUrl(Uri uri) =>
+    RegExp(r'/illustrations/[a-z0-9-]+/[0-9a-f-]{36}/v\d+-[a-z0-9]+\.svg$').hasMatch(uri.path);
+
+/// The diagram drawn as vectors (Image.network cannot draw SVG), on a white
+/// card because diagrams are drawn for a white page, also in dark mode.
+class _Illustration extends StatelessWidget {
+  /// Tests give a fake client here (flutter test makes no real requests).
+  @visibleForTesting
+  static http.Client? debugHttpClient;
+
+  final String url;
+  final String? alt;
+  final TextStyle base;
+  final Color errorColor;
+
+  const _Illustration({required this.url, required this.alt, required this.base, required this.errorColor});
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 720),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+        child: SvgPicture.network(
+          url,
+          httpClient: debugHttpClient,
+          fit: BoxFit.contain,
+          semanticsLabel: alt,
+          placeholderBuilder: (_) => const SizedBox(
+            height: 160,
+            child: Center(child: SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2))),
+          ),
+          errorBuilder: (_, _, _) => Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text(alt ?? '', textAlign: TextAlign.center, style: base.copyWith(color: errorColor)),
+          ),
+        ),
+      ),
     );
   }
 }
