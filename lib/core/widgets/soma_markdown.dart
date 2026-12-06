@@ -45,7 +45,7 @@ class SomaMarkdown extends StatelessWidget {
           child: !uri.scheme.startsWith('http')
               ? Text(alt ?? '', style: base)
               : isIllustrationUrl(uri)
-                  ? _Illustration(url: uri.toString(), alt: alt, base: base, errorColor: errorColor)
+                  ? NoteIllustration(url: uri.toString(), alt: alt, base: base, errorColor: errorColor)
                   : Image.network(
                       uri.toString(),
                       semanticLabel: alt,
@@ -71,14 +71,17 @@ class SomaMarkdown extends StatelessWidget {
 /// once written, so it can be cached for as long as the app likes).
 /// For tests: where diagrams are fetched from (null: the network).
 @visibleForTesting
-set illustrationHttpClientForTests(http.Client? client) => _Illustration.debugHttpClient = client;
+set illustrationHttpClientForTests(http.Client? client) => NoteIllustration.debugHttpClient = client;
 
 bool isIllustrationUrl(Uri uri) =>
     RegExp(r'/illustrations/[a-z0-9-]+/[0-9a-f-]{36}/v\d+-[a-z0-9]+\.svg$').hasMatch(uri.path);
 
-/// The diagram drawn as vectors (Image.network cannot draw SVG), on a white
-/// card because diagrams are drawn for a white page, also in dark mode.
-class _Illustration extends StatelessWidget {
+/// The diagram drawn as vectors (Image.network cannot draw SVG). A
+/// see-through diagram is drawn for a white page, so in dark mode it sits on
+/// a white surface; in light mode the page is light and none is added. One
+/// with its own background (light, dark or a colour) never gets one.
+/// Used for `![alt](url)` references and for image blocks (note_diagrams.dart).
+class NoteIllustration extends StatelessWidget {
   /// Tests give a fake client here (flutter test makes no real requests).
   @visibleForTesting
   static http.Client? debugHttpClient;
@@ -88,32 +91,50 @@ class _Illustration extends StatelessWidget {
   final TextStyle base;
   final Color errorColor;
 
-  const _Illustration({required this.url, required this.alt, required this.base, required this.errorColor});
+  /// transparent | light | dark | #rrggbb (from the image block; plain
+  /// references are transparent).
+  final String background;
+
+  /// Fill the width given (blocks size it themselves); plain references cap at 720.
+  final bool fill;
+
+  const NoteIllustration({
+    super.key,
+    required this.url,
+    required this.alt,
+    required this.base,
+    required this.errorColor,
+    this.background = 'transparent',
+    this.fill = false,
+  });
+
+  /// Whether this diagram gets the white surface (only see-through ones, only in dark mode).
+  static bool needsSurface(String background, Brightness brightness) =>
+      brightness == Brightness.dark && background.trim().toLowerCase() == 'transparent';
 
   @override
   Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 720),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
-        child: SvgPicture.network(
-          url,
-          httpClient: debugHttpClient,
-          fit: BoxFit.contain,
-          semanticsLabel: alt,
-          placeholderBuilder: (_) => const SizedBox(
-            height: 160,
-            child: Center(child: SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2))),
-          ),
-          errorBuilder: (_, _, _) => Padding(
-            padding: const EdgeInsets.all(12),
-            child: Text(alt ?? '', textAlign: TextAlign.center, style: base.copyWith(color: errorColor)),
-          ),
+    final surface = needsSurface(background, Theme.of(context).brightness);
+    final picture = Container(
+      width: double.infinity,
+      padding: surface ? const EdgeInsets.all(8) : EdgeInsets.zero,
+      decoration: surface ? BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)) : null,
+      child: SvgPicture.network(
+        url,
+        httpClient: debugHttpClient,
+        fit: BoxFit.contain,
+        semanticsLabel: alt,
+        placeholderBuilder: (_) => const SizedBox(
+          height: 160,
+          child: Center(child: SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2))),
+        ),
+        errorBuilder: (_, _, _) => Padding(
+          padding: const EdgeInsets.all(12),
+          child: Text(alt ?? '', textAlign: TextAlign.center, style: base.copyWith(color: errorColor)),
         ),
       ),
     );
+    return fill ? picture : ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: picture);
   }
 }
 

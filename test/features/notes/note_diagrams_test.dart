@@ -1,4 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:somasmart_flutter/core/widgets/soma_markdown.dart' show illustrationHttpClientForTests;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:somasmart_flutter/features/notes/presentation/widgets/note_diagrams.dart';
 
@@ -108,6 +114,68 @@ void main() {
     // Not the "shown on the website" card, and no raw data.
     expect(find.textContaining('SomaMkononi website'), findsNothing);
     expect(find.textContaining('"src"'), findsNothing);
+  });
+
+  testWidgets('place and spacing: a right-aligned image with wide spacing', (tester) async {
+    const note = '```somasmart-image\n'
+        '{"src":"https://example.com/notes/images/slope.png","alt":"Slope","caption":"Fig 2",'
+        '"width":"40%","align":"right","spacing":"wide"}\n```';
+    final block = splitNoteContent(note).whereType<NoteDiagramBlock>().single;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: SingleChildScrollView(child: NoteDiagram(block: block, lang: 'en'))),
+    ));
+    await tester.pump();
+    final img = tester.getRect(find.byType(Image));
+    final page = tester.getRect(find.byType(Scaffold));
+    expect(img.right, closeTo(page.right, 1));
+    expect(img.width, closeTo(page.width * 0.4, 1));
+    expect(tester.widget<Text>(find.text('Fig 2')).textAlign, TextAlign.right);
+    final pad = tester.widget<Padding>(find.ancestor(of: find.byType(Column), matching: find.byType(Padding)).first);
+    expect(pad.padding, const EdgeInsets.symmetric(vertical: 28));
+  });
+
+  testWidgets('a title chosen for the lesson shows above the picture; none without it', (tester) async {
+    const note = '```somasmart-image\n'
+        '{"src":"https://example.com/notes/images/slope.png","alt":"Slope","title":"Forces on a slope",'
+        '"caption":"Fig 3","width":"50%","align":"left"}\n```';
+    final block = splitNoteContent(note).whereType<NoteDiagramBlock>().single;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: SingleChildScrollView(child: NoteDiagram(block: block, lang: 'en'))),
+    ));
+    await tester.pump();
+    final title = tester.getRect(find.text('Forces on a slope'));
+    expect(title.bottom, lessThanOrEqualTo(tester.getRect(find.byType(Image)).top));
+    expect(tester.widget<Text>(find.text('Forces on a slope')).textAlign, TextAlign.left);
+    expect(find.text('Fig 3'), findsOneWidget);
+
+    const plain = '```somasmart-image\n{"src":"https://example.com/notes/images/slope.png","alt":"Slope"}\n```';
+    final b2 = splitNoteContent(plain).whereType<NoteDiagramBlock>().single;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: NoteDiagram(block: b2, lang: 'en'))));
+    await tester.pump();
+    expect(find.text('Forces on a slope'), findsNothing);
+  });
+
+  testWidgets('an illustration in an image block is drawn as vectors; its own dark background gets no card', (tester) async {
+    const url = 'https://files.example/illustrations/physics/0f8fad5b-d9cb-469f-a165-70867728950e/v2-3xqp7om4ad.svg';
+    final sample = File('test/fixtures/illustration_sample.svg').readAsStringSync();
+    illustrationHttpClientForTests = MockClient((_) async => http.Response(sample, 200, headers: {'content-type': 'image/svg+xml'}));
+    addTearDown(() => illustrationHttpClientForTests = null);
+    const note = '```somasmart-image\n{"src":"$url","alt":"Forces","width":"50%","align":"left","background":"dark"}\n```';
+    final block = splitNoteContent(note).whereType<NoteDiagramBlock>().single;
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData(brightness: Brightness.dark),
+      home: Scaffold(body: SingleChildScrollView(child: NoteDiagram(block: block, lang: 'en'))),
+    ));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final svg = find.byType(SvgPicture);
+    expect(svg, findsOneWidget);
+    expect(find.byType(Image), findsNothing);
+    final box = tester.widget<Container>(find.ancestor(of: svg, matching: find.byType(Container)).first);
+    expect(box.decoration, isNull);
+    expect(tester.getRect(svg).left, closeTo(0, 1));
+    expect(tester.widget<FractionallySizedBox>(find.byType(FractionallySizedBox)).widthFactor, 0.5);
   });
 
   testWidgets('an image block without a picture address falls back to the card', (tester) async {

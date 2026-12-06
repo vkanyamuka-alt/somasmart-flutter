@@ -94,7 +94,7 @@ void main() {
       expect(isIllustrationUrl(Uri.parse('https://x.example/other/diagram.svg')), isFalse);
     });
 
-    testWidgets('a diagram is drawn as vectors on a white card, with its alt text', (tester) async {
+    testWidgets('a diagram is drawn as vectors, on a white card in dark mode, with its alt text', (tester) async {
       final sample = File('test/fixtures/illustration_sample.svg').readAsStringSync();
       final asked = <String>[];
       illustrationHttpClientForTests = MockClient((request) async {
@@ -103,6 +103,7 @@ void main() {
       });
       addTearDown(() => illustrationHttpClientForTests = null);
       await tester.pumpWidget(MaterialApp(
+        theme: ThemeData(brightness: Brightness.dark),
         home: Scaffold(
           body: SomaMarkdown(
             data: 'Before\n\n![Block floating in water]($url)\n\nAfter',
@@ -123,6 +124,13 @@ void main() {
       expect((card.decoration as BoxDecoration).color, Colors.white);
       expect(find.text('Before'), findsOneWidget);
       expect(find.text('After'), findsOneWidget);
+    });
+
+    test('the white surface: see-through diagrams in dark mode only', () {
+      expect(NoteIllustration.needsSurface('transparent', Brightness.dark), isTrue);
+      expect(NoteIllustration.needsSurface('transparent', Brightness.light), isFalse);
+      expect(NoteIllustration.needsSurface('dark', Brightness.dark), isFalse);
+      expect(NoteIllustration.needsSurface('#334455', Brightness.dark), isFalse);
     });
 
     test('flutter_svg reads the SVG the server writes (arrows as paths, title, desc)', () async {
