@@ -328,22 +328,45 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
                                     return;
                                   }
 
+                                  final messenger = ScaffoldMessenger.of(context);
+                                  if (!item.canAddFree) {
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          lang == 'sw'
+                                              ? 'Malipo ya vitabu yanakuja hivi karibuni. Kwa sasa unaweza kuchukua vitabu vya BURE tu.'
+                                              : 'Paying for books is coming soon. For now you can only add FREE books.',
+                                        ),
+                                      ),
+                                    );
+                                    return;
+                                  }
+
                                   final repo = ref.read(shopRepositoryProvider);
                                   final ok = await repo.purchaseShopItem(
                                     userId: user.id,
-                                    itemId: item.id,
-                                    amount: item.price,
+                                    item: item,
                                   );
 
-                                  if (ok) {
+                                  if (!ok) {
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          lang == 'sw'
+                                              ? 'Imeshindikana kuongeza kitabu. Jaribu tena.'
+                                              : 'Could not add the book. Please try again.',
+                                        ),
+                                      ),
+                                    );
+                                  } else {
                                     ref.invalidate(shopItemsProvider);
                                     if (context.mounted) {
                                       ScaffoldMessenger.of(context).showSnackBar(
                                         SnackBar(
                                           content: Text(
                                             lang == 'sw'
-                                                ? 'Umenunua kikamilifu: ${item.getTitle(lang)}'
-                                                : 'Purchase successful: ${item.getTitle(lang)}',
+                                                ? 'Kitabu kimeongezwa: ${item.getTitle(lang)}'
+                                                : 'Book added: ${item.getTitle(lang)}',
                                           ),
                                           backgroundColor: AppColors.success,
                                         ),
@@ -565,6 +588,24 @@ class _ShopItemCard extends StatelessWidget {
                     ],
                   ),
                 )
+              else if (!item.canAddFree)
+                // No shop payment yet: priced items cannot be added.
+                Container(
+                  key: const ValueKey('shop-coming-soon'),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted).withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    lang == 'sw' ? 'Inakuja' : 'Coming soon',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                    ),
+                  ),
+                )
               else
                 InkWell(
                   onTap: onPurchase,
@@ -576,7 +617,7 @@ class _ShopItemCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      lang == 'sw' ? 'Nunua' : 'Buy',
+                      lang == 'sw' ? 'Chukua' : 'Get',
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w800,

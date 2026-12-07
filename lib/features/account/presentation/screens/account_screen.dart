@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/sign_in_identity.dart';
 import '../../../settings/presentation/controllers/settings_controller.dart';
 import '../controllers/account_controller.dart';
 
@@ -146,10 +147,12 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Header
+                  // Header (Expanded: the subtitle wraps on narrow phones
+                  // and with large system text instead of overflowing)
                   Row(
                     children: [
-                      Column(
+                      Expanded(
+                        child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
@@ -172,6 +175,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                             ),
                           ),
                         ],
+                        ),
                       ),
                     ],
                   ),
@@ -534,7 +538,9 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          lang == 'sw' ? 'Barua Pepe (Email)' : 'Email Address',
+                          isPhoneAccountEmail(profile?.email)
+                              ? (lang == 'sw' ? 'Namba ya Simu ya Kuingia' : 'Sign-in Phone Number')
+                              : (lang == 'sw' ? 'Barua Pepe (Email)' : 'Email Address'),
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -564,7 +570,9 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                           child: Row(
                             children: [
                               Icon(
-                                Icons.mail_outline_rounded,
+                                isPhoneAccountEmail(profile?.email)
+                                    ? Icons.phone_outlined
+                                    : Icons.mail_outline_rounded,
                                 size: 18,
                                 color: isDark
                                     ? AppColors.darkTextMuted
@@ -573,7 +581,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
-                                  profile?.email ?? '',
+                                  // Phone accounts: the number, not the made-up address.
+                                  phoneFromAccountEmail(profile?.email) ?? profile?.email ?? '',
                                   style: TextStyle(
                                     fontSize: 13,
                                     color: isDark
@@ -592,9 +601,13 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          lang == 'sw'
-                              ? 'Barua pepe hii imethibitishwa na haiwezi kubadilishwa.'
-                              : 'This email address is verified and locked to your profile.',
+                          isPhoneAccountEmail(profile?.email)
+                              ? (lang == 'sw'
+                                  ? 'Unaingia kwa namba hii ya simu. Haiwezi kubadilishwa hapa.'
+                                  : 'You sign in with this phone number. It cannot be changed here.')
+                              : (lang == 'sw'
+                                  ? 'Unaingia kwa barua pepe hii. Haiwezi kubadilishwa hapa.'
+                                  : 'You sign in with this email address. It cannot be changed here.'),
                           style: TextStyle(
                             fontSize: 11,
                             color: isDark

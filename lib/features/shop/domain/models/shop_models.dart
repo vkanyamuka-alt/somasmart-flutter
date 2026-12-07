@@ -43,6 +43,9 @@ class ShopItem {
   final DateTime? createdAt;
   final bool isPurchased;
 
+  /// Marked free by the admin (`shop_items.is_free`).
+  final bool isFree;
+
   const ShopItem({
     required this.id,
     required this.titleEn,
@@ -62,6 +65,7 @@ class ShopItem {
     this.isStaffPick = false,
     this.createdAt,
     this.isPurchased = false,
+    this.isFree = false,
   });
 
   factory ShopItem.fromJson(Map<String, dynamic> json, {bool isPurchased = false}) {
@@ -102,8 +106,16 @@ class ShopItem {
           ? DateTime.tryParse(json['created_at'].toString())
           : null,
       isPurchased: isPurchased,
+      isFree: json['is_free'] == true,
     );
   }
+
+  /// What a student would pay: the discount price when one is set.
+  double get effectivePrice => discountPrice ?? price;
+
+  /// There is no shop payment yet: only free items can be added to an account.
+  /// The database enforces the same rule (web migration 20261210120000).
+  bool get canAddFree => isFree || effectivePrice <= 0;
 
   String getTitle(String lang) {
     if (lang == 'sw') return titleSw.isNotEmpty ? titleSw : titleEn;
@@ -140,6 +152,7 @@ class ShopItem {
       isStaffPick: isStaffPick,
       createdAt: createdAt,
       isPurchased: isPurchased ?? this.isPurchased,
+      isFree: isFree,
     );
   }
 }

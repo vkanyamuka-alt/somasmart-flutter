@@ -69,29 +69,26 @@ class ShopRepository {
     }
   }
 
-  /// Purchase an individual shop item.
+  /// Adds a FREE shop item to the student's account.
+  ///
+  /// There is no shop payment yet, so priced items are refused here and by the
+  /// database. (Before, "Buy" unlocked priced items without any payment.)
+  /// The shop_items counters are admin-only, so students do not touch them.
   Future<bool> purchaseShopItem({
     required String userId,
-    required String itemId,
-    required double amount,
+    required ShopItem item,
   }) async {
-    if (userId.isEmpty || userId == 'guest') return false;
+    if (userId.isEmpty || userId == 'guest' || !item.canAddFree) return false;
 
     try {
       await _client.from('shop_purchases').insert({
         'user_id': userId,
-        'item_id': itemId,
-        'amount': amount,
+        'item_id': item.id,
+        'amount': 0,
       });
-
-      // Update analytics counter on shop_items
-      try {
-        await _client.from('shop_items').update({
-          'last_purchase_at': DateTime.now().toUtc().toIso8601String(),
-        }).eq('id', itemId);
-      } catch (_) {}
-
       return true;
+    } on PostgrestException catch (e) {
+      return e.code == '23505'; // already added
     } catch (_) {
       return false;
     }
