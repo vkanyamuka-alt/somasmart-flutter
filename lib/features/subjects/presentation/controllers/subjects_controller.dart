@@ -3,127 +3,9 @@ import '../../../../core/services/supabase_service.dart';
 import '../../../account/presentation/controllers/account_controller.dart';
 import '../../domain/models/subject_model.dart';
 import '../../domain/models/syllabus_topic_model.dart';
+import '../../domain/subject_catalog.dart';
 
-/// Mapping of subject IDs/slugs to syllabus dictionary keys.
-const Map<String, String> subjectMap = {
-  '1': 'mathematics',
-  '8b5e28a5-d8cf-4351-a982-1df3e0cf5581': 'mathematics',
-  '2': 'physics',
-  'c4a631bf-9d0a-42c2-8411-9f9361ad22f0': 'physics',
-  '3': 'chemistry',
-  'a5e01df3-8f0a-493e-bc5d-6c1f2ea8b21c': 'chemistry',
-  '4': 'biology',
-  '58d0421e-1f7c-473d-bd83-aa1e8f25b290': 'biology',
-  '5': 'kiswahili',
-  'fb4e29c8-d1ff-4841-b0db-e3a2410a8d67': 'kiswahili',
-  '6': 'english',
-  '24e0b04a-4712-4c6e-821f-e8b84fb68d99': 'english',
-  '7': 'history',
-  'ad06c3c5-9276-47b2-a4e9-913a1a6bf961': 'history',
-  '8': 'geography',
-  'ef4ef667-27ea-47c1-8414-0e6ef37d16ba': 'geography',
-  '9': 'civics',
-  '068e1a17-b769-42b7-84fe-19a9d28c31cb': 'civics',
-  '10': 'economics',
-  '11': 'commerce',
-  '12': 'bam',
-  '13': 'general studies',
-};
-
-/// 13 Canonical Initial Subjects from React Source of Truth.
-const List<SubjectModel> initialSubjects = [
-  SubjectModel(
-    id: '1',
-    nameSw: 'Hisabati',
-    nameEn: 'Mathematics',
-    formLevels: [1, 2, 3, 4, 5, 6],
-    iconKey: 'Calculator',
-  ),
-  SubjectModel(
-    id: '2',
-    nameSw: 'Fizikia',
-    nameEn: 'Physics',
-    formLevels: [1, 2, 3, 4, 5, 6],
-    iconKey: 'Atom',
-  ),
-  SubjectModel(
-    id: '3',
-    nameSw: 'Kemia',
-    nameEn: 'Chemistry',
-    formLevels: [1, 2, 3, 4, 5, 6],
-    iconKey: 'Flask',
-  ),
-  SubjectModel(
-    id: '4',
-    nameSw: 'Biolojia',
-    nameEn: 'Biology',
-    formLevels: [1, 2, 3, 4, 5, 6],
-    iconKey: 'Dna',
-  ),
-  SubjectModel(
-    id: '5',
-    nameSw: 'Kiswahili',
-    nameEn: 'Kiswahili',
-    formLevels: [1, 2, 3, 4, 5, 6],
-    iconKey: 'BookOpen',
-  ),
-  SubjectModel(
-    id: '6',
-    nameSw: 'Kiingereza',
-    nameEn: 'English Language',
-    formLevels: [1, 2, 3, 4, 5, 6],
-    iconKey: 'Languages',
-  ),
-  SubjectModel(
-    id: '7',
-    nameSw: 'Historia',
-    nameEn: 'History',
-    formLevels: [1, 2, 3, 4, 5, 6],
-    iconKey: 'History',
-  ),
-  SubjectModel(
-    id: '8',
-    nameSw: 'Jiografia',
-    nameEn: 'Geography',
-    formLevels: [1, 2, 3, 4, 5, 6],
-    iconKey: 'Globe',
-  ),
-  SubjectModel(
-    id: '9',
-    nameSw: 'Uraia',
-    nameEn: 'Civics',
-    formLevels: [1, 2, 3, 4],
-    iconKey: 'Users',
-  ),
-  SubjectModel(
-    id: '10',
-    nameSw: 'Uchumi',
-    nameEn: 'Economics',
-    formLevels: [5, 6],
-    iconKey: 'TrendingUp',
-  ),
-  SubjectModel(
-    id: '11',
-    nameSw: 'Biashara',
-    nameEn: 'Commerce',
-    formLevels: [5, 6],
-    iconKey: 'ShoppingBag',
-  ),
-  SubjectModel(
-    id: '12',
-    nameSw: 'Hisabati ya Tahasusi',
-    nameEn: 'Basic Applied Mathematics',
-    formLevels: [5, 6],
-    iconKey: 'FileSpreadsheet',
-  ),
-  SubjectModel(
-    id: '13',
-    nameSw: 'Stadi za Kazi/Maarifa',
-    nameEn: 'General Studies',
-    formLevels: [5, 6],
-    iconKey: 'Compass',
-  ),
-];
+export '../../domain/subject_catalog.dart';
 
 /// The form the student picked (level screen or subject page), if any.
 final pickedFormLevelProvider = StateProvider<int?>((ref) => null);
@@ -140,25 +22,27 @@ final selectedFormLevelProvider = Provider<int>((ref) {
 /// Subject search query.
 final subjectSearchQueryProvider = StateProvider<String>((ref) => '');
 
-/// Provider for fetching subjects from Supabase.
+/// The subject catalogue from Supabase (every row, hidden ones included; the
+/// menus filter with [levelSubjects]). Home and app resume invalidate it, so
+/// admin changes reach students without a restart. Offline, or on a failed
+/// query, the app's own list.
 final subjectsListProvider = FutureProvider<List<SubjectModel>>((ref) async {
-  final client = ref.watch(supabaseClientProvider);
   try {
-    final response = await client
-        .from('subjects')
-        .select()
-        .order('id', ascending: true);
-
+    final client = ref.watch(supabaseClientProvider);
+    final response = await client.from('subjects').select();
     if (response.isNotEmpty) {
-      return response
-          .map((row) => SubjectModel.fromMap(row))
-          .toList();
+      return response.map((row) => SubjectModel.fromMap(row)).toList();
     }
-  } catch (e) {
+  } catch (_) {
     // Fallback to initial subjects if offline or query fails
   }
   return initialSubjects;
 });
+
+/// A subject a student cannot open: hidden by an admin, or no longer listed.
+class SubjectNotFound implements Exception {
+  const SubjectNotFound();
+}
 
 /// Data container for Subject Detail View.
 class SubjectDetailData {
@@ -187,14 +71,9 @@ final subjectDetailProvider =
   final formLevel = ref.watch(selectedFormLevelProvider);
   final userProfile = ref.watch(userProfileProvider).value;
 
-  // 1. Locate Subject
-  final subject = subjects.firstWhere(
-    (s) => s.id == subjectId || subjectMap[s.id] == subjectMap[subjectId],
-    orElse: () => initialSubjects.firstWhere(
-      (s) => s.id == subjectId,
-      orElse: () => initialSubjects.first,
-    ),
-  );
+  // 1. Locate Subject (hidden or removed subjects do not open)
+  final subject = findSubject(subjects, subjectId);
+  if (subject == null) throw const SubjectNotFound();
 
   // 2. Fetch Notes from Supabase
   List<SubjectNoteItem> notes = [];
@@ -207,8 +86,7 @@ final subjectDetailProvider =
     notes = notesRes
         .map((n) => SubjectNoteItem.fromMap(n))
         .where((n) =>
-            (n.subjectId == subject.id ||
-                subjectMap[n.subjectId] == subjectMap[subject.id]) &&
+            belongsToSubject(n.subjectId, subject) &&
             n.formLevel == formLevel)
         .toList();
   } catch (_) {}
@@ -224,8 +102,7 @@ final subjectDetailProvider =
     materials = matRes
         .map((m) => SubjectMaterialItem.fromMap(m))
         .where((m) =>
-            (m.subjectId == subject.id ||
-                subjectMap[m.subjectId] == subjectMap[subject.id]) &&
+            belongsToSubject(m.subjectId, subject) &&
             m.formLevel == formLevel)
         .toList();
   } catch (_) {}
@@ -241,15 +118,13 @@ final subjectDetailProvider =
     memorizeItems = memRes
         .map((m) => SubjectMemorizeItem.fromMap(m))
         .where((m) =>
-            (m.subjectId == subject.id ||
-                subjectMap[m.subjectId] == subjectMap[subject.id]) &&
+            belongsToSubject(m.subjectId, subject) &&
             m.formLevel == formLevel)
         .toList();
   } catch (_) {}
 
   // 5. Syllabus Topics
-  final key = subjectMap[subject.id] ?? subject.nameEn.toLowerCase();
-  final topics = syllabusTopicsData[key]?[formLevel] ?? [];
+  final topics = subjectTopics(subject, formLevel);
 
   // 6. Access entitlement verification (Server-aligned check)
   final hasAccess = userProfile != null && userProfile.hasAccess;

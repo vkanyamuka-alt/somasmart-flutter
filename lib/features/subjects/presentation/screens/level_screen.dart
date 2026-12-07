@@ -27,6 +27,9 @@ class LevelScreen extends ConsumerWidget {
     final choices = levelChoices(level, sw);
     final current = choices.where((c) => c.key == choice).firstOrNull;
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    // The admin's subject catalogue (kept while it reloads).
+    final rows = ref.watch(subjectsListProvider).valueOrNull;
+    final subjects = current == null || rows == null ? null : levelSubjects(rows, level, _isO ? null : current.key);
 
     return Scaffold(
       appBar: AppBar(
@@ -60,6 +63,15 @@ class LevelScreen extends ConsumerWidget {
               style: TextStyle(fontSize: 13.5, color: muted),
             ),
             const SizedBox(height: AppSpacing.m),
+            if (current != null && subjects == null)
+              const Padding(
+                padding: EdgeInsets.only(top: AppSpacing.xl),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (subjects != null && subjects.isEmpty)
+              Text(sw ? 'Hakuna masomo hapa bado.' : 'No subjects here yet.',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: muted))
+            else
             Align(
               alignment: Alignment.centerLeft,
               child: ConstrainedBox(
@@ -77,14 +89,14 @@ class LevelScreen extends ConsumerWidget {
                             ),
                         ]
                       : [
-                          for (final id in current.subjectIds)
+                          for (final subject in subjects ?? const <SubjectModel>[])
                             _NameCard(
-                              title: sw ? _subject(id).nameSw : _subject(id).nameEn,
+                              title: sw ? subject.nameSw : subject.nameEn,
                               arrow: wide,
                               onTap: () {
                                 // The subject screen reads the form from here.
                                 ref.read(pickedFormLevelProvider.notifier).state = current.form;
-                                context.push('/subjects/$id');
+                                context.push('/subjects/${subject.id}');
                               },
                             ),
                         ],
@@ -97,13 +109,8 @@ class LevelScreen extends ConsumerWidget {
     );
   }
 
-  SubjectModel _subject(String id) => initialSubjects.firstWhere((s) => s.id == id);
 }
 
-/// The subjects of each choice, in the same order as the web.
-const oLevelSubjectIds = ['1', '2', '3', '4', '6', '5', '7', '8', '9'];
-const aLevelScienceIds = ['1', '2', '3', '4', '12', '13'];
-const aLevelArtsIds = ['7', '10', '11', '6', '5', '8'];
 const aLevelForm = 5;
 
 class LevelChoice {
@@ -111,20 +118,19 @@ class LevelChoice {
   final String title;
   final String? badge;
   final IconData? icon;
-  final List<String> subjectIds;
   final int form;
-  const LevelChoice({required this.key, required this.title, this.badge, this.icon, required this.subjectIds, required this.form});
+  const LevelChoice({required this.key, required this.title, this.badge, this.icon, required this.form});
 }
 
 /// The forms of O-Level, or the streams of A-Level.
 List<LevelChoice> levelChoices(String level, bool sw) => level != 'a-level'
     ? [
         for (final f in [1, 2, 3, 4])
-          LevelChoice(key: '$f', badge: '$f', title: sw ? 'Kidato cha $f' : 'Form $f', subjectIds: oLevelSubjectIds, form: f),
+          LevelChoice(key: '$f', badge: '$f', title: sw ? 'Kidato cha $f' : 'Form $f', form: f),
       ]
     : [
-        LevelChoice(key: 'science', icon: Icons.science_outlined, title: sw ? 'Sayansi' : 'Science', subjectIds: aLevelScienceIds, form: aLevelForm),
-        LevelChoice(key: 'arts', icon: Icons.account_balance_outlined, title: sw ? 'Sanaa na Biashara' : 'Arts & Business', subjectIds: aLevelArtsIds, form: aLevelForm),
+        LevelChoice(key: 'science', icon: Icons.science_outlined, title: sw ? 'Sayansi' : 'Science', form: aLevelForm),
+        LevelChoice(key: 'arts', icon: Icons.account_balance_outlined, title: sw ? 'Sanaa na Biashara' : 'Arts & Business', form: aLevelForm),
       ];
 
 /// Cards in rows of [columns]; every card in a row is as tall as the tallest,

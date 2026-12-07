@@ -344,11 +344,12 @@ class _NoteViewerScreenState extends ConsumerState<NoteViewerScreen>
     );
   }
 
-  /// The note's subject in the chosen language, from the app's catalogue.
+  /// The note's subject in the chosen language, from the subject catalogue
+  /// (as the admin named it), else the app's own list.
   String? _subjectName(String subjectId, String lang) {
-    final key = subjectMap[subjectId];
-    for (final s in initialSubjects) {
-      if (s.id == subjectId || (key != null && subjectMap[s.id] == key)) {
+    final rows = ref.watch(subjectsListProvider).valueOrNull ?? initialSubjects;
+    for (final s in [...rows, ...initialSubjects]) {
+      if (belongsToSubject(subjectId, s)) {
         return lang == 'sw' ? s.nameSw : s.nameEn;
       }
     }
