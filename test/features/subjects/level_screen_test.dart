@@ -10,6 +10,7 @@ import 'package:somasmart_flutter/core/theme/app_theme.dart';
 import 'package:somasmart_flutter/core/theme/theme_provider.dart';
 import 'package:somasmart_flutter/features/account/presentation/controllers/account_controller.dart';
 import 'package:somasmart_flutter/features/settings/presentation/controllers/settings_controller.dart';
+import 'package:somasmart_flutter/features/subjects/domain/models/subject_model.dart';
 import 'package:somasmart_flutter/features/subjects/presentation/controllers/subjects_controller.dart';
 import 'package:somasmart_flutter/features/subjects/presentation/screens/level_screen.dart';
 
@@ -33,7 +34,7 @@ void main() {
   });
 
   // The level screens inside the app's routes, starting at [location].
-  Future<void> pump(WidgetTester tester, String location, {double width = 390, String lang = 'sw'}) async {
+  Future<void> pump(WidgetTester tester, String location, {double width = 390, String lang = 'sw', List<SubjectModel>? subjects}) async {
     tester.view.physicalSize = Size(width, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -41,6 +42,7 @@ void main() {
       sharedPreferencesProvider.overrideWithValue(prefs),
       languageProvider.overrideWith((ref) => _Lang(lang)),
       userProfileProvider.overrideWith(() => _Profile()),
+      if (subjects != null) subjectsListProvider.overrideWith((ref) async => subjects),
     ]);
     addTearDown(container.dispose);
     final router = GoRouter(initialLocation: location, routes: [
@@ -124,6 +126,53 @@ void main() {
     expect((a.top - c.top).abs(), lessThan(2), reason: 'three to a row');
     expect(d.top, greaterThan(a.bottom), reason: 'the fourth subject starts the next row');
     expect(c.right - a.left, lessThan(960), reason: 'the grid does not stretch edge to edge');
+    expect(tester.takeException(), isNull);
+  });
+
+  // The admin's catalogue (subjects table since 20261209120000_subjects_in_database).
+  List<SubjectModel> catalog() => [
+        {'id': '8b5e28a5-d8cf-4351-a982-1df3e0cf5581', 'name_en': 'Mathematics', 'name_sw': 'Mathematics', 'slug': 'mathematics',
+         'form_levels': [1, 2, 3, 4, 5, 6], 'groups': ['science'], 'topics': {}, 'is_active': true, 'sort_order': 10},
+        {'id': 'c4a631bf-9d0a-42c2-8411-9f9361ad22f0', 'name_en': 'Physics (new name)', 'name_sw': 'Physics (new name)', 'slug': 'physics',
+         'form_levels': [1, 2, 3, 4, 5, 6], 'groups': ['science'], 'topics': {}, 'is_active': true, 'sort_order': 20},
+        {'id': '58d0421e-1f7c-473d-bd83-aa1e8f25b290', 'name_en': 'Biology', 'name_sw': 'Biology', 'slug': 'biology',
+         'form_levels': [1, 2, 3, 4, 5, 6], 'groups': ['science'], 'topics': {}, 'is_active': false, 'sort_order': 40},
+        {'id': 'aaaaaaaa-0000-4000-8000-000000000001', 'name_en': 'Historia ya Tanzania na maadili', 'name_sw': 'Historia ya Tanzania na maadili',
+         'slug': null, 'form_levels': [1, 2, 3, 4], 'groups': [], 'topics': {}, 'is_active': true, 'sort_order': 15},
+        {'id': 'b1f0c0de-0000-4000-8000-00000000000a', 'name_en': 'Economics', 'name_sw': 'Economics', 'slug': 'economics',
+         'form_levels': [5, 6], 'groups': ['arts'], 'topics': {}, 'is_active': true, 'sort_order': 100},
+      ].map(SubjectModel.fromMap).toList();
+
+  testWidgets("forms list the admin's subjects: added, renamed, hidden, in menu order", (tester) async {
+    await pump(tester, '/subjects/o-level/1', subjects: catalog());
+    expect(find.text('Mathematics'), findsOneWidget);
+    expect(find.text('Historia ya Tanzania na maadili'), findsOneWidget);
+    expect(find.text('Physics (new name)'), findsOneWidget);
+    expect(find.text('Biology'), findsNothing, reason: 'hidden by the admin');
+    expect(find.text('Chemistry'), findsNothing, reason: 'not in the catalogue');
+    final maths = tester.getCenter(find.text('Mathematics'));
+    final added = tester.getCenter(find.text('Historia ya Tanzania na maadili'));
+    final physics = tester.getCenter(find.text('Physics (new name)'));
+    expect((maths.dy - added.dy).abs(), lessThan(2), reason: 'sort_order 15 sits beside Mathematics');
+    expect(physics.dy, greaterThan(maths.dy + 20), reason: 'Physics (20) starts the next row');
+
+    await tester.tap(find.text('Historia ya Tanzania na maadili'));
+    await tester.pumpAndSettle();
+    expect(find.text('subject aaaaaaaa-0000-4000-8000-000000000001'), findsOneWidget, reason: 'opens by database id');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets("A-Level streams follow the subjects' groups", (tester) async {
+    await pump(tester, '/subjects/a-level/arts', lang: 'en', subjects: catalog());
+    expect(find.text('Economics'), findsOneWidget);
+    expect(find.text('Mathematics'), findsNothing);
+    expect(find.text('Historia ya Tanzania na maadili'), findsNothing, reason: 'O-Level only');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a stream with no subjects says so', (tester) async {
+    await pump(tester, '/subjects/a-level/science', lang: 'en', subjects: [catalog().last]);
+    expect(find.text('No subjects here yet.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

@@ -150,7 +150,11 @@ class _SubjectDetailScreenState extends ConsumerState<SubjectDetailScreen>
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  lang == 'sw'
+                  err is SubjectNotFound
+                      ? (lang == 'sw'
+                          ? 'Somo hili halipatikani kwa sasa.'
+                          : 'This subject is not available right now.')
+                      : lang == 'sw'
                       ? 'Hitilafu wakati wa kupakia maudhui ya somo.'
                       : 'Failed to load subject details.',
                   style: const TextStyle(
